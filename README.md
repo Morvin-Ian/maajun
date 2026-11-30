@@ -38,6 +38,13 @@ Runtime-error monitoring reads log files, `journalctl`, and `docker logs` on
 the local machine, so the daemon has to run on the server your app is deployed
 on.
 
+Linux and Windows are both supported. On Windows, log files and Docker
+(Docker Desktop) work as on Linux; there is no journal to read, so a
+service's errors have to reach a log file. Test and verification commands
+run under `cmd.exe` there, so write them in its syntax, or call a script.
+In a hand-edited `config.toml`, put Windows paths in single quotes
+(`'C:\logs\app.log'`): in double quotes a backslash starts an escape.
+
 ## Installation
 
 ```bash

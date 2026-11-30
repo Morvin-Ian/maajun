@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from typer.testing import CliRunner
 
@@ -12,7 +14,7 @@ runner = CliRunner()
 def workdir(tmp_path):
     config_path = tmp_path / "config.toml"
     data = tmp_path / "data"
-    config_path.write_text(f'[daemon]\nworkdir = "{data}"\n')
+    config_path.write_text(f'[daemon]\nworkdir = "{Path(data).as_posix()}"\n')
     return config_path, data
 
 
@@ -56,7 +58,7 @@ def test_lists_incidents_with_cost_and_url(workdir):
 def test_shows_todays_spend_against_the_cap(workdir, tmp_path):
     config_path, data = workdir
     config_path.write_text(
-        f'[daemon]\nworkdir = "{data}"\nmax_usd_per_day = 0.5\n'
+        f'[daemon]\nworkdir = "{Path(data).as_posix()}"\nmax_usd_per_day = 0.5\n'
     )
     store = open_store(data)
     add(store, "fp1", message="boom", cost=0.25, url="u")
@@ -79,7 +81,7 @@ def test_shows_the_default_cap_when_none_is_configured(workdir):
 
 def test_warns_when_the_cap_is_disabled(workdir):
     config_path, data = workdir
-    config_path.write_text(f'[daemon]\nworkdir = "{data}"\nmax_usd_per_day = 0\n')
+    config_path.write_text(f'[daemon]\nworkdir = "{Path(data).as_posix()}"\nmax_usd_per_day = 0\n')
     store = open_store(data)
     add(store, "fp1", message="boom", cost=0.25, url="u")
     store.close()

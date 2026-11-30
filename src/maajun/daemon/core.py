@@ -10,7 +10,7 @@ from pathlib import Path
 from maajun.agent.core import Correction, PermissionCallback
 from maajun.agent.tools.sandbox import nearest_under
 from maajun.config import Config, RepoConfig
-from maajun.daemon import triage
+from maajun.daemon import service, triage
 from maajun.daemon.investigation import Investigation, Plan, bank_spend
 from maajun.daemon.modes import decide_run_mode
 from maajun.daemon.prompts import (
@@ -37,6 +37,9 @@ log = logging.getLogger(__name__)
 # Commits offered to the model for deploy blame.
 RECENT_COMMIT_LIMIT = 15
 LOCAL_REPO_LABEL = "(local)"
+
+# How often the loop looks for the stop file `maajun watch --stop` leaves.
+STOP_FILE_POLL_SECONDS = 1.0
 
 ProgressCallback = Callable[[str], None]
 NoticeCallback = Callable[[str, str], None]
@@ -124,7 +127,8 @@ class LocalWorkspace:
         try:
             proc = subprocess.run(
                 ["git", "log", f"-{limit}", "--no-merges", "--format=%h %s"],
-                capture_output=True, text=True, timeout=10, cwd=str(self.path),
+                capture_output=True, text=True, encoding="utf-8", errors="replace",
+                timeout=10, cwd=str(self.path),
             )
         except (subprocess.SubprocessError, OSError):
             return []
@@ -395,6 +399,7 @@ class Daemon:
         )
         loop = asyncio.get_running_loop()
         installed = self.install_signal_handlers(loop)
+        stop_watcher = None if once else asyncio.create_task(self.watch_stop_file())
 
         try:
             while not self.shutdown.is_set():
@@ -419,9 +424,30 @@ class Daemon:
                     pass
             log.info("daemon shutting down gracefully")
         finally:
+            if stop_watcher is not None:
+                stop_watcher.cancel()
             for sig in installed:
                 loop.remove_signal_handler(sig)
             await self.aclose()
+
+    async def watch_stop_file(self) -> None:
+        """Set self.shutdown when `maajun watch --stop` leaves the stop file.
+
+        Windows has no SIGTERM to send, so this is how a stop is asked for
+        there. A leftover from an earlier run is cleared first, or the daemon
+        would stop as soon as it started.
+        """
+        workdir = self.config.daemon.workdir
+        try:
+            service.clear_stop(workdir)
+        except OSError:
+            pass
+        while not self.shutdown.is_set():
+            if service.stop_requested(workdir):
+                log.info("stop requested")
+                self.shutdown.set()
+                return
+            await asyncio.sleep(STOP_FILE_POLL_SECONDS)
 
     def install_signal_handlers(self, loop) -> list[int]:
         """Ask the loop to set self.shutdown on SIGTERM/SIGINT.

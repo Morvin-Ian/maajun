@@ -1,6 +1,7 @@
 import json
 import os
 import stat
+import sys
 
 import keyring
 import keyring.backends.fail
@@ -56,6 +57,10 @@ def test_credentials_round_trip(headless):
     assert fresh.github_token_source() == "file"
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="Windows has no owner-only mode bits; the file sits in the user's profile",
+)
 def test_the_file_is_readable_only_by_its_owner(headless):
     """It holds an API key in the clear; the mode is the whole protection."""
     AuthManager().set_api_key("deepseek", "sk-secret")

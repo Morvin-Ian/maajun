@@ -89,7 +89,7 @@ def interesting(root: Path, sandbox: Sandbox) -> list[Path]:
             continue
         searched += 1
         try:
-            head = path.read_text(errors="replace")[:MAX_FILE_CHARS]
+            head = path.read_text(encoding="utf-8", errors="replace")[:MAX_FILE_CHARS]
         except OSError:
             continue
         if any(marker in head for marker in LOGGING_MARKERS):
@@ -115,7 +115,7 @@ def survey(root: Path, sandbox: Sandbox | None = None) -> str:
     total = len(parts[0])
     for path in interesting(root, sandbox):
         try:
-            body = path.read_text(errors="replace")[:MAX_FILE_CHARS]
+            body = path.read_text(encoding="utf-8", errors="replace")[:MAX_FILE_CHARS]
         except OSError:
             continue
         block = f"\n=== {path.relative_to(root)} ===\n{body}"
@@ -241,7 +241,9 @@ def absolute(paths: list[str], root: Path) -> list[str]:
     resolved = []
     for path in paths:
         candidate = Path(path).expanduser()
-        if not candidate.is_absolute():
+        # The anchor, not is_absolute(): a rooted path with no drive, as a
+        # Unix path is on Windows, would otherwise be moved onto root's drive.
+        if not candidate.anchor:
             candidate = root / candidate
         text = str(candidate)
         if text not in resolved:

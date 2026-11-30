@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from typer.testing import CliRunner
 
@@ -15,7 +17,7 @@ def config(tmp_path):
     path = tmp_path / "config.toml"
     path.write_text(
         '[ai]\nprovider = "deepseek"\n'
-        f'[daemon]\nworkdir = "{tmp_path / "data"}"\n'
+        f'[daemon]\nworkdir = "{Path(tmp_path / "data").as_posix()}"\n'
     )
     return path
 
@@ -168,7 +170,7 @@ def test_one_shot_does_not_run_anything_that_needs_a_yes(tmp_path):
 
     database = tmp_path / "incidents.db"
     store, memory = IncidentStore(database), ChatMemory(database)
-    with open(tmp_path / "out.txt", "w") as out:
+    with open(tmp_path / "out.txt", "w", encoding="utf-8") as out:
         session = ChatSession(
             AppConfig(ai=AIProviderConfig(provider="deepseek", api_key="x")),
             console=Console(file=out, width=100),
@@ -180,4 +182,4 @@ def test_one_shot_does_not_run_anything_that_needs_a_yes(tmp_path):
         assert session.confirm("maajun add-repo acme/api") is False
         session.close()
 
-    assert "Not run" in (tmp_path / "out.txt").read_text()
+    assert "Not run" in (tmp_path / "out.txt").read_text(encoding="utf-8")

@@ -55,7 +55,8 @@ def detect_repo_from_git(directory: Path | None = None) -> str | None:
     try:
         result = subprocess.run(
             ["git", "-C", str(directory or Path.cwd()), "remote", "get-url", "origin"],
-            capture_output=True, text=True, check=True, timeout=5,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            check=True, timeout=5,
         )
     except (subprocess.SubprocessError, OSError):
         return None
@@ -733,7 +734,7 @@ def start_watching(config: Config, config_path: Path) -> None:
     started = service.start(workdir, ["--config", str(config_path)])
     console.print(
         f"[green]✓ Watching in the background[/green] [dim](pid {started.pid})[/dim]\n"
-        f"  [dim]Logs: tail -f {started.log_file} · stop: maajun watch --stop[/dim]"
+        f"  [dim]Logs: {service.follow_command(started.log_file)} · stop: maajun watch --stop[/dim]"
     )
 
 

@@ -276,6 +276,9 @@ maajun watch --stop          # stop it
 tail -f ~/.local/share/maajun/watch.log
 ```
 
+On Windows, follow the log with
+`Get-Content -Wait -Tail 20 "$HOME\.local\share\maajun\watch.log"`.
+
 | Flag | Meaning |
 |------|---------|
 | `-c, --config PATH` | Config file (default `~/.config/maajun/config.toml`) |
@@ -321,7 +324,9 @@ file nobody is watching yet.
 There is no spinner: output is one line per event, which reads the same
 live in a terminal and later in the log. `--stop` sends `SIGTERM`, which
 the loop handles gracefully — it finishes the incident it is on first, so
-no branch is left half-pushed. In `--once` mode it also flushes any partial
+no branch is left half-pushed. Windows has no `SIGTERM`, so there `--stop`
+leaves a `<workdir>/watch.stop` file that the loop treats the same way, and
+terminates the process only if it is still running 30 seconds later. In `--once` mode it also flushes any partial
 state a monitor is holding (a traceback that arrived mid-poll) before
 exiting, so nothing is lost.
 

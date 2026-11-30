@@ -257,8 +257,23 @@ def run_cli(argv: list[str]) -> tuple[int, str]:
 
 
 def parse_args(args: str) -> list[str]:
-    """Split an argument string the way a shell would, without running one."""
-    return shlex.split(args) if args.strip() else []
+    """Split an argument string the way a shell would, without running one.
+
+    POSIX splitting treats a backslash as an escape, which turned the Windows
+    path C:\\Users\\me\\config.toml into C:Usersmeconfig.toml. There the
+    backslash stays literal and only quotes group words.
+    """
+    if not args.strip():
+        return []
+    if sys.platform != "win32":
+        return shlex.split(args)
+    return [unquote(token) for token in shlex.split(args, posix=False)]
+
+
+def unquote(token: str) -> str:
+    if len(token) >= 2 and token[0] == token[-1] and token[0] in "\"'":
+        return token[1:-1]
+    return token
 
 
 @contextlib.contextmanager

@@ -42,7 +42,7 @@ def keyring_works() -> bool:
 
 def read_file_store() -> dict[str, str]:
     try:
-        data = json.loads(credentials_file().read_text())
+        data = json.loads(credentials_file().read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     return data if isinstance(data, dict) else {}
@@ -55,7 +55,7 @@ def write_file_store(values: dict[str, str]) -> None:
     # Created empty at the right mode first: writing then chmod'ing leaves a
     # window where the secret is on disk world-readable.
     handle = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, FILE_MODE)
-    with os.fdopen(handle, "w") as f:
+    with os.fdopen(handle, "w", encoding="utf-8") as f:
         json.dump(values, f, indent=2)
     os.chmod(path, FILE_MODE)
 

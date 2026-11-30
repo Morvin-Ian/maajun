@@ -53,7 +53,7 @@ def read_position(path: Path | None) -> Position | None:
     if path is None:
         return None
     try:
-        inode, offset = path.read_text().split()
+        inode, offset = path.read_text(encoding="utf-8").split()
         return Position(int(inode), int(offset))
     except (OSError, ValueError):
         return None
@@ -63,6 +63,6 @@ def write_position(path: Path | None, position: Position) -> None:
     if path is None:
         return
     try:
-        path.write_text(f"{position.inode} {position.offset}\n")
+        path.write_text(f"{position.inode} {position.offset}\n", encoding="utf-8")
     except OSError as e:
         log.debug("could not write %s: %s", path, e)

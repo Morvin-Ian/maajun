@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 
 from maajun.config import DeploymentConfig
@@ -264,7 +266,9 @@ server { proxy_pass http://127.0.0.1:8002; }
 """
     route(lambda cmd: CommandOutput(stdout=output) if cmd[:2] == ["nginx", "-T"] else None)
 
-    assert nginx_config_for_port(8002).endswith("/etc/nginx/sites-enabled/api.example.com")
+    assert Path(nginx_config_for_port(8002)).as_posix().endswith(
+        "/etc/nginx/sites-enabled/api.example.com"
+    )
 
 
 def test_active_nginx_body_limit_is_read_from_the_matching_location(route):
@@ -281,7 +285,7 @@ server {
 
     path, limit = nginx_proxy_for_port(8002)
 
-    assert path.endswith("/etc/nginx/sites-enabled/api.example.com")
+    assert Path(path).as_posix().endswith("/etc/nginx/sites-enabled/api.example.com")
     assert limit == "11m"
 
 

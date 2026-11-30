@@ -1,4 +1,5 @@
 import asyncio
+from pathlib import Path
 
 import pytest
 
@@ -70,7 +71,7 @@ def test_the_findings_become_config(tmp_path, ai):
     assert found.port == 8000
     assert found.log_files == [
         str(tmp_path / "logs" / "django-error.log"),
-        "/var/log/nginx/error.log",
+        str(Path("/var/log/nginx/error.log")),
     ]
     assert found.logging_advice.startswith("Create the logs")
     assert agent.closed

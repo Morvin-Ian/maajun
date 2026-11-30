@@ -410,3 +410,24 @@ async def test_a_pathless_read_says_it_needs_a_path(registry, project):
 
     assert "needs a path" in result
     assert str(project) in result
+
+
+def test_a_deployment_path_is_found_under_the_checkout(tmp_path):
+    """A traceback names the server's path; the checkout has the same file."""
+    from maajun.agent.tools.sandbox import nearest_under
+
+    (tmp_path / "apps").mkdir()
+    target = tmp_path / "apps" / "views.py"
+    target.write_text("x = 1")
+
+    assert nearest_under(Path("/app/apps/views.py"), tmp_path) == target
+
+
+def test_a_rooted_path_never_resolves_outside_the_checkout(tmp_path):
+    """On Windows `/x` has a root but no drive, so it is not absolute; its
+    leading separator, joined onto the checkout, jumped to the drive's top."""
+    from maajun.agent.tools.sandbox import nearest_under
+
+    found = nearest_under(Path("/Windows"), tmp_path)
+
+    assert found is None or found.is_relative_to(tmp_path)

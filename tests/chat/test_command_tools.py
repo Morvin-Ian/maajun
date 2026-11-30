@@ -1,4 +1,6 @@
 import io
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -130,6 +132,15 @@ def test_parse_args_splits_like_a_shell():
     ]
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="a backslash escapes on Unix")
+def test_parse_args_keeps_windows_paths_whole():
+    """POSIX splitting read each backslash as an escape and dropped it."""
+    assert parse_args(r'-c "C:\Users\Some One\config.toml" -r acme/api') == [
+        "-c", r"C:\Users\Some One\config.toml", "-r", "acme/api",
+    ]
+    assert parse_args(r"-c C:\maajun\config.toml") == ["-c", r"C:\maajun\config.toml"]
+
+
 def test_parse_args_on_empty_input():
     assert parse_args("") == []
     assert parse_args("   ") == []
@@ -151,7 +162,7 @@ async def test_the_run_tool_reports_the_command_it_ran(run_tool, tmp_path):
     config = tmp_path / "config.toml"
     config.write_text("[ai]\nprovider = \"deepseek\"\n")
 
-    result = await run_tool(command="config", args=f"-c {config}")
+    result = await run_tool(command="config", args=f'-c "{config}"')
     assert result.startswith("$ maajun config")
     assert "succeeded" in result
 
@@ -220,7 +231,7 @@ async def test_the_run_tool_quiets_the_terminal_around_the_capture(tmp_path):
     config = tmp_path / "config.toml"
     config.write_text('[ai]\nprovider = "deepseek"\n')
 
-    result = await run(command="config", args=f"-c {config}")
+    result = await run(command="config", args=f'-c "{config}"')
     assert "succeeded" in result
     assert events == ["stopped", "released"]
 
@@ -250,7 +261,7 @@ async def test_the_default_quiet_scope_is_a_no_op(tmp_path):
     run = tool(command_tools(), "run_maajun_command")
     config = tmp_path / "config.toml"
     config.write_text('[ai]\nprovider = "deepseek"\n')
-    assert "succeeded" in await run(command="config", args=f"-c {config}")
+    assert "succeeded" in await run(command="config", args=f'-c "{config}"')
 
 
 def test_the_chat_session_quiets_its_spinner(tmp_path):
@@ -355,7 +366,8 @@ async def test_file_edits_still_ask():
     approve = chat_permissions(confirm)
 
     assert await approve("edit_file", {"path": "/tmp/x.py"}) is True
-    assert asked == ["edit_file /tmp/x.py"]
+    # Resolved, so on Windows the drive is in it too.
+    assert asked == [f"edit_file {Path('/tmp/x.py').resolve()}"]
 
 
 def test_the_confirmation_shows_the_exact_command():
@@ -474,7 +486,7 @@ def test_an_edit_is_described_by_its_diff():
         "edit_file",
         {"path": "/tmp/app.py", "old_string": "x = 1", "new_string": "x = 2"},
     )
-    assert "/tmp/app.py" in text
+    assert str(Path("/tmp/app.py").resolve()) in text
     assert "-x = 1" in text
     assert "+x = 2" in text
 

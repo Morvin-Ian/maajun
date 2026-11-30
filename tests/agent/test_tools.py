@@ -104,6 +104,60 @@ async def test_edit_file_missing_file():
     assert "Error" in result
 
 
+async def test_an_edit_changes_only_the_line_it_edits(tmp_path):
+    """LF stays LF on every platform. Text mode on Windows wrote every line
+    back as CRLF, so a one-line fix rewrote the whole file in the PR."""
+    f = tmp_path / "app.py"
+    f.write_bytes(b"a = 1\nb = 2\n")
+
+    await EDIT_FILE.executor(path=str(f), old_string="b = 2", new_string="b = 3")
+
+    assert f.read_bytes() == b"a = 1\nb = 3\n"
+
+
+async def test_a_crlf_file_is_edited_with_lf_text_and_stays_crlf(tmp_path):
+    """The model writes LF; a CRLF checkout would otherwise never match."""
+    f = tmp_path / "app.py"
+    f.write_bytes(b"def f():\r\n    return 1\r\n")
+
+    result = await EDIT_FILE.executor(
+        path=str(f),
+        old_string="def f():\n    return 1",
+        new_string="def f():\n    return 2",
+    )
+
+    assert "Edited" in result
+    assert f.read_bytes() == b"def f():\r\n    return 2\r\n"
+
+
+async def test_an_edit_keeps_utf8_and_bytes_it_does_not_touch(tmp_path):
+    """Read in the locale's code page, the é came back as two characters, and
+    a byte that was not UTF-8 came back as U+FFFD."""
+    f = tmp_path / "app.py"
+    f.write_bytes("name = 'café'\nraw = '".encode() + b"\xff" + b"'\nx = 1\n")
+
+    await EDIT_FILE.executor(path=str(f), old_string="x = 1", new_string="x = 2")
+
+    assert f.read_bytes() == "name = 'café'\nraw = '".encode() + b"\xff" + b"'\nx = 2\n"
+
+
+async def test_overwriting_a_crlf_file_keeps_its_line_endings(tmp_path):
+    f = tmp_path / "app.py"
+    f.write_bytes(b"old\r\n")
+
+    await WRITE_FILE.executor(path=str(f), content="new\nlines\n")
+
+    assert f.read_bytes() == b"new\r\nlines\r\n"
+
+
+async def test_a_new_file_is_written_as_given(tmp_path):
+    f = tmp_path / "new.py"
+
+    await WRITE_FILE.executor(path=str(f), content="é = 1\n")
+
+    assert f.read_bytes() == "é = 1\n".encode()
+
+
 # ---------------------------------------------------------------------------
 # write_file
 # ---------------------------------------------------------------------------

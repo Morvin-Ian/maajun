@@ -30,7 +30,7 @@ def diff(old: str, new: str) -> str:
 
 def read(path: Path) -> str:
     try:
-        return path.read_text(errors="replace")
+        return path.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return ""
 

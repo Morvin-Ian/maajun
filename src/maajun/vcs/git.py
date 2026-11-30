@@ -64,8 +64,16 @@ class GitWorkspace:
             if self.token:
                 askpass = self.root / "askpass.sh"
                 self.root.mkdir(parents=True, exist_ok=True)
-                if not askpass.exists():
-                    askpass.write_text(ASKPASS_SCRIPT)
+                # Bytes, so Windows does not write CRLF: "#!/bin/sh\r" names
+                # no interpreter. Rewritten when it differs, which repairs a
+                # helper an earlier version wrote that way.
+                script = ASKPASS_SCRIPT.encode()
+                try:
+                    current = askpass.read_bytes()
+                except OSError:
+                    current = b""
+                if current != script:
+                    askpass.write_bytes(script)
                     askpass.chmod(stat.S_IRWXU)
                 env["GIT_ASKPASS"] = str(askpass)
                 env["MAAJUN_GIT_TOKEN"] = self.token
@@ -84,7 +92,7 @@ class GitWorkspace:
             proc = subprocess.run(
                 ["git", *args],
                 capture_output=True,
-                text=True,
+                text=True, encoding="utf-8", errors="replace",
                 timeout=GIT_TIMEOUT,
                 cwd=str(cwd or self.path),
                 env=self.auth_env(),
@@ -190,7 +198,7 @@ class GitWorkspace:
             if not path.is_file() or not self.reviewable_path(relative):
                 continue
             try:
-                content = path.read_text(errors="replace")
+                content = path.read_text(encoding="utf-8", errors="replace")
             except OSError:
                 continue
             additions.append(
@@ -240,7 +248,7 @@ class GitWorkspace:
                 ["git", *args],
                 input=patch,
                 capture_output=True,
-                text=True,
+                text=True, encoding="utf-8", errors="replace",
                 timeout=GIT_TIMEOUT,
                 cwd=str(self.path),
                 env=self.auth_env(),
@@ -308,7 +316,7 @@ class GitWorkspace:
                 command,
                 shell=True,
                 capture_output=True,
-                text=True,
+                text=True, encoding="utf-8", errors="replace",
                 timeout=timeout,
                 cwd=str(self.path),
             )

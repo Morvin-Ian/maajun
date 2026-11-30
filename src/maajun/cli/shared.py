@@ -12,6 +12,26 @@ from maajun.auth import AuthManager
 from maajun.config import AIProviderConfig, Config, ConfigError, RepoConfig
 from maajun.providers.factory import ProviderFactory
 
+
+def use_utf8_output() -> None:
+    """Write UTF-8 to a redirected stdout and stderr, whatever the locale.
+
+    Output piped or redirected on Windows goes out in the ANSI code page,
+    which has no ✓ or ✗: the first status line would raise
+    UnicodeEncodeError. A real console is unaffected, it is UTF-8 already.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        encoding = (getattr(stream, "encoding", None) or "").lower().replace("-", "")
+        if encoding == "utf8" or not hasattr(stream, "reconfigure"):
+            continue
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (OSError, ValueError):
+            pass
+
+
+use_utf8_output()
+
 app = typer.Typer(invoke_without_command=True)
 console = Console()
 

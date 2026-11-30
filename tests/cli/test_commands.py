@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import keyring
 import keyring.errors
 import pytest
@@ -170,13 +172,19 @@ def test_watch_without_a_repo_runs_in_local_mode(
     log_file.write_text("")
     config_path = tmp_path / "config.toml"
     config_path.write_text(
-        f'[monitor]\nlog_files = ["{log_file}"]\n'
-        f'[daemon]\nworkdir = "{tmp_path / "data"}"\nrepo_path = "{tmp_path}"\n'
+        f'[monitor]\nlog_files = ["{Path(log_file).as_posix()}"]\n'
+        f'[daemon]\nworkdir = "{Path(tmp_path / "data").as_posix()}"\n'
+        f'repo_path = "{Path(tmp_path).as_posix()}"\n'
     )
     result = runner.invoke(app, ["watch", "--once", "--config", str(config_path)])
     assert result.exit_code == 0, result.output
     assert "local" in result.output
-    assert str(tmp_path) in result.output
+    # The panel wraps a long path, and Windows temp paths are long: compare
+    # with the line breaks and the box's borders taken out.
+    unwrapped = "".join(
+        line.strip().strip("│").strip() for line in result.output.splitlines()
+    )
+    assert str(tmp_path).replace(" ", "") in unwrapped.replace(" ", "")
 
 
 # ---------------------------------------------------------------------------
@@ -256,7 +264,7 @@ def test_status_all_green(fake_keyring, tmp_path, monkeypatch):
     config_path.write_text(
         f'[ai]\nprovider = "deepseek"\n'
         f'[[github.repos]]\nrepo = "owner/name"\n'
-        f'[monitor]\nlog_files = ["{logf}"]\n'
+        f'[monitor]\nlog_files = ["{Path(logf).as_posix()}"]\n'
     )
 
     result = runner.invoke(app, ["status", "--config", str(config_path)])
@@ -369,7 +377,7 @@ def test_incidents_migrates_an_outdated_database_and_still_lists_it(tmp_path):
     conn.close()
 
     config_path = tmp_path / "config.toml"
-    config_path.write_text(f'[daemon]\nworkdir = "{data}"\n')
+    config_path.write_text(f'[daemon]\nworkdir = "{Path(data).as_posix()}"\n')
 
     result = runner.invoke(app, ["incidents", "--config", str(config_path)])
     assert result.exit_code == 0
@@ -391,7 +399,7 @@ def test_incidents_refuses_a_database_from_a_newer_maajun(tmp_path):
     conn.close()
 
     config_path = tmp_path / "config.toml"
-    config_path.write_text(f'[daemon]\nworkdir = "{data}"\n')
+    config_path.write_text(f'[daemon]\nworkdir = "{Path(data).as_posix()}"\n')
 
     result = runner.invoke(app, ["incidents", "--config", str(config_path)])
     assert result.exit_code == 1
@@ -445,8 +453,8 @@ def test_mode_override_warns_when_there_is_no_repo_to_apply_it_to(tmp_path):
     config_path = tmp_path / "config.toml"
     config_path.write_text(
         '[ai]\nprovider = "deepseek"\n'
-        f'[monitor]\nlog_files = ["{tmp_path / "app.log"}"]\n'
-        f'[daemon]\nworkdir = "{tmp_path / "data"}"\n'
+        f'[monitor]\nlog_files = ["{Path(tmp_path / "app.log").as_posix()}"]\n'
+        f'[daemon]\nworkdir = "{Path(tmp_path / "data").as_posix()}"\n'
     )
     (tmp_path / "app.log").write_text("")
 
@@ -462,8 +470,8 @@ def test_mode_override_is_quiet_when_a_repo_is_configured(tmp_path):
     config_path.write_text(
         '[ai]\nprovider = "deepseek"\n'
         '[[github.repos]]\nrepo = "acme/api"\n'
-        f'[monitor]\nlog_files = ["{tmp_path / "app.log"}"]\n'
-        f'[daemon]\nworkdir = "{tmp_path / "data"}"\n'
+        f'[monitor]\nlog_files = ["{Path(tmp_path / "app.log").as_posix()}"]\n'
+        f'[daemon]\nworkdir = "{Path(tmp_path / "data").as_posix()}"\n'
     )
     (tmp_path / "app.log").write_text("")
 
@@ -506,7 +514,7 @@ def test_reset_refuses_to_delete_a_git_checkout(fake_keyring, tmp_path, isolated
     checkout = tmp_path / "myapp"
     (checkout / ".git").mkdir(parents=True)
     (checkout / "important.py").write_text("keep me")
-    config_path.write_text(f'[daemon]\nworkdir = "{checkout}"\n')
+    config_path.write_text(f'[daemon]\nworkdir = "{Path(checkout).as_posix()}"\n')
 
     result = runner.invoke(app, ["reset", "--force"])
     assert result.exit_code == 0
@@ -520,7 +528,7 @@ def test_reset_still_removes_an_ordinary_workdir(fake_keyring, tmp_path, isolate
     workdir = tmp_path / "maajun-data"
     workdir.mkdir()
     (workdir / "incidents.db").write_text("")
-    config_path.write_text(f'[daemon]\nworkdir = "{workdir}"\n')
+    config_path.write_text(f'[daemon]\nworkdir = "{Path(workdir).as_posix()}"\n')
 
     result = runner.invoke(app, ["reset", "--force"])
     assert result.exit_code == 0

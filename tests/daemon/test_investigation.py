@@ -1,4 +1,5 @@
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -26,6 +27,12 @@ from maajun.discovery.toolchain import Formatter
 from maajun.monitors import ErrorEvent, LogFileMonitor
 from maajun.providers.base import CompletionResponse
 from maajun.vcs import CommandResult, GitWorkspace
+
+# Configured commands run under sh on Unix and cmd.exe on Windows. These
+# tests write theirs in sh, with `;`, `if` and `exit`, so they need sh.
+needs_sh = pytest.mark.skipif(
+    sys.platform == "win32", reason="the commands are written for sh"
+)
 
 
 async def test_suggest_mode_files_an_issue(setup):
@@ -252,6 +259,7 @@ async def test_quality_correction_reruns_owner_verification(setup):
     assert "Tests pass" in final_critic.prompts[0]
 
 
+@needs_sh
 async def test_related_verification_failure_withholds_the_fix(setup):
     daemon, logfile, author, github, store, remote = setup
     command = "echo 'main.py import failed'; exit 1"
@@ -607,6 +615,7 @@ async def test_passing_tests_are_reported_in_the_pr(setup):
     assert "exit 0" in body
 
 
+@needs_sh
 async def test_failing_tests_are_reported_not_suppressed(setup):
     """A fix that breaks the suite is exactly what a reviewer must be told."""
     daemon, logfile, agent, github, store, remote = setup
@@ -646,6 +655,7 @@ async def test_no_test_command_marks_the_pr_unverified(setup):
     assert "Unverified" in github.calls[0]["body"]
 
 
+@needs_sh
 async def test_tests_run_in_the_workspace_not_the_cwd(setup):
     """The command must see the agent's edits, which live in the clone."""
     daemon, logfile, agent, github, store, remote = setup
@@ -690,6 +700,7 @@ async def test_reproduction_fails_before_the_edit_and_passes_after(setup):
     assert "After edit: no longer reproduces" in body
 
 
+@needs_sh
 async def test_reproduction_and_post_fix_commands_run_in_documented_order(
     setup, tmp_path
 ):
@@ -734,6 +745,7 @@ async def test_a_reproduction_timeout_is_reported_without_aborting(setup):
     assert "After edit: timed out" in body
 
 
+@needs_sh
 async def test_every_post_fix_command_runs_even_after_a_failure(setup, tmp_path):
     daemon, logfile, agent, github, store, remote = setup
     fix_mode(daemon, agent, test_command="echo 'FAILED main.py'; exit 1")
@@ -751,6 +763,7 @@ async def test_every_post_fix_command_runs_even_after_a_failure(setup, tmp_path)
     assert f"`touch {marker}`" in body
 
 
+@needs_sh
 async def test_legacy_and_additional_commands_are_deduplicated(setup, tmp_path):
     daemon, logfile, agent, github, store, remote = setup
     marker = tmp_path / "runs"
@@ -766,6 +779,7 @@ async def test_legacy_and_additional_commands_are_deduplicated(setup, tmp_path):
     assert marker.read_text().splitlines() == ["run"]
 
 
+@needs_sh
 async def test_a_still_failing_reproduction_earns_one_repair_without_a_filename(setup):
     daemon, logfile, agent, github, store, remote = setup
     repo_config = daemon.repo_for(daemon.monitors[0])
@@ -782,6 +796,7 @@ async def test_a_still_failing_reproduction_earns_one_repair_without_a_filename(
     assert "still reproduces" in github.calls[0]["body"]
 
 
+@needs_sh
 async def test_repair_reruns_reproduction_and_every_post_fix_command(setup, tmp_path):
     daemon, logfile, agent, github, store, remote = setup
     repo_config = daemon.repo_for(daemon.monitors[0])
@@ -1843,6 +1858,7 @@ async def test_suggest_mode_never_applies_reported_patches(setup):
 # ---------------------------------------------------------------------------
 
 
+@needs_sh
 async def test_a_failing_suite_earns_one_repair_round(setup, tmp_path):
     """The failing output goes to the model before the PR opens, then the
     suite runs once more."""
@@ -1882,6 +1898,7 @@ async def test_a_failing_suite_earns_one_repair_round(setup, tmp_path):
     assert "Tests pass" in github.calls[0]["body"]
 
 
+@needs_sh
 async def test_a_suite_that_still_fails_after_repair_opens_honestly(setup):
     """One round, not a loop: a repair that did not help ships anyway, with
     the failure in the body."""
@@ -1975,6 +1992,7 @@ async def test_a_first_report_with_the_patch_is_never_asked_again(setup):
     assert show.stdout == "items = [0]\n"
 
 
+@needs_sh
 async def test_a_suite_that_was_already_red_earns_no_repair_round(setup):
     """A repo whose suite is already red would otherwise buy a round on every
     incident, forever, for a failure the fix did not cause."""
@@ -2104,6 +2122,7 @@ async def test_the_follow_up_is_filed_as_its_own_issue(setup):
     assert pr_url_of(github) in issue["body"]
 
 
+@needs_sh
 async def test_a_repair_response_cannot_put_follow_up_text_back_in_the_pr(setup):
     daemon, logfile, agent, github, store, remote = setup
     repo_config = daemon.repo_for(daemon.monitors[0])

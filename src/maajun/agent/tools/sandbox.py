@@ -44,7 +44,10 @@ def nearest_under(target: Path, root: Path) -> Path | None:
     exists under the root is the file it meant. Never the bare root: the
     shortest candidate still carries the filename.
     """
-    parts = target.parts[1:] if target.is_absolute() else target.parts
+    # The anchor, not is_absolute(): on Windows `/app/x.py` has a root but no
+    # drive, so it is not absolute, and joining its leading "\" onto the root
+    # would jump to the top of the drive.
+    parts = target.parts[1:] if target.anchor else target.parts
     for start in range(len(parts)):
         candidate = root.joinpath(*parts[start:])
         if candidate.exists():

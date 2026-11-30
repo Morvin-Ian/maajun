@@ -85,7 +85,7 @@ def session_factory(tmp_path):
         memory = ChatMemory(database)
         # Tracked so the fixture can close it: an unclosed handle per session
         # is a ResourceWarning on every run, which buries real ones.
-        out = open(tmp_path / "out.txt", "a")
+        out = open(tmp_path / "out.txt", "a", encoding="utf-8")
         opened.append(out)
         console = Console(file=out, width=100)
         session = ChatSession(
@@ -116,7 +116,7 @@ def printed(session):
     same reason tests/cli/test_commands.py has flat().
     """
     session.console.file.flush()
-    with open(session.console.file.name) as handle:
+    with open(session.console.file.name, encoding="utf-8") as handle:
         return " ".join(handle.read().split())
 
 

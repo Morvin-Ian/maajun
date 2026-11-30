@@ -219,6 +219,43 @@ async def stop_soon(daemon):
     daemon.shutdown.set()
 
 
+async def test_the_stop_file_stops_the_daemon(tmp_path, monkeypatch):
+    """How `maajun watch --stop` asks on Windows, where there is no SIGTERM."""
+    from maajun.daemon import core, service
+
+    monkeypatch.setattr(core, "STOP_FILE_POLL_SECONDS", 0.01)
+    daemon = bare_daemon()
+    daemon.config.daemon.workdir = str(tmp_path)
+
+    async def ask_to_stop():
+        await asyncio.sleep(0.05)
+        service.stop_file(tmp_path).write_text("stop\n")
+
+    await asyncio.wait_for(asyncio.gather(daemon.run(), ask_to_stop()), timeout=5)
+
+    assert daemon.shutdown.is_set()
+
+
+async def test_a_leftover_stop_file_does_not_stop_a_new_daemon(tmp_path, monkeypatch):
+    from maajun.daemon import core, service
+
+    monkeypatch.setattr(core, "STOP_FILE_POLL_SECONDS", 0.01)
+    service.stop_file(tmp_path).write_text("stop\n")
+    daemon = bare_daemon()
+    daemon.config.daemon.workdir = str(tmp_path)
+    still_running = []
+
+    async def check_then_stop():
+        await asyncio.sleep(0.1)
+        still_running.append(not daemon.shutdown.is_set())
+        daemon.shutdown.set()
+
+    await asyncio.gather(daemon.run(), check_then_stop())
+
+    assert still_running == [True]
+    assert not service.stop_requested(tmp_path)
+
+
 async def test_signal_handlers_are_removed_when_run_returns(monkeypatch):
     """The loop outlives one daemon; a handler left pointing at a finished
     daemon's event would silently do nothing for the next one."""

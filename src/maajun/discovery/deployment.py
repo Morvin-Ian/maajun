@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -9,7 +10,19 @@ from maajun.utils.commands import run_text
 
 # Where a deployed checkout usually lives. These and their immediate children
 # only; a filesystem-wide search costs more than asking.
-CANDIDATE_ROOTS = ("/srv", "/opt", "/var/www", "/home", "~")
+POSIX_CANDIDATE_ROOTS = ("/srv", "/opt", "/var/www", "/home", "~")
+# IIS's site root, the conventional app folders, and where Visual Studio and
+# most people on Windows keep their checkouts.
+WINDOWS_CANDIDATE_ROOTS = (
+    "C:/inetpub/wwwroot", "C:/apps", "C:/srv", "~/source/repos", "~",
+)
+CANDIDATE_ROOTS = (
+    WINDOWS_CANDIDATE_ROOTS if sys.platform == "win32" else POSIX_CANDIDATE_ROOTS
+)
+
+# Roots that hold people's home folders rather than deployments: their own
+# children are not worth listing.
+HOME_ROOTS = ("/home", "~")
 
 LOG_GLOBS = ("logs/*.log", "log/*.log", "*.log")
 
@@ -138,7 +151,7 @@ def candidate_directories(repo: str, hint: str = "") -> list[Path]:
         try:
             # Immediate children only, and only for the small system roots —
             # /home can hold a lot of directories that are not deployments.
-            if root not in ("/home", "~"):
+            if root not in HOME_ROOTS:
                 for child in sorted(base.iterdir()):
                     if child.is_dir():
                         add(child)
@@ -367,7 +380,7 @@ def repo_path_for_host_config(config_path: str, folder: str) -> str:
     if not config_path or not folder:
         return ""
     try:
-        return str(Path(config_path).resolve().relative_to(Path(folder).resolve()))
+        return Path(config_path).resolve().relative_to(Path(folder).resolve()).as_posix()
     except (OSError, ValueError):
         return ""
 

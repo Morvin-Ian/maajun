@@ -344,7 +344,7 @@ class Config(Base):
         path.parent.mkdir(parents=True, exist_ok=True)
 
         if path.exists():
-            doc = tomlkit.parse(path.read_text())
+            doc = tomlkit.parse(path.read_text(encoding="utf-8"))
         else:
             doc = tomlkit.document()
             doc.add(tomlkit.comment("Maajun daemon configuration."))
@@ -429,7 +429,7 @@ class Config(Base):
         if not chat:
             doc.pop("chat", None)
 
-        path.write_text(tomlkit.dumps(doc))
+        path.write_text(tomlkit.dumps(doc), encoding="utf-8")
         self._path = path
 
     def add_repo(self, repo: "RepoConfig") -> None:

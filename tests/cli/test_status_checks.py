@@ -1,3 +1,7 @@
+import sys
+
+import pytest
+
 from maajun.cli.status_checks import build_status
 from maajun.config import (
     Config,
@@ -426,6 +430,9 @@ def status_for_log(tmp_path, log_path):
     )
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32", reason="chmod cannot make a file unreadable on Windows"
+)
 def test_unreadable_log_file_fails_the_preflight(tmp_path):
     """The classic VPS misconfiguration: root-owned log, non-root daemon.
 

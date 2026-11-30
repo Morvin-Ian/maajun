@@ -84,7 +84,7 @@ class JournaldMonitor(CommandStreamMonitor):
             return text
 
         try:
-            self.cursor_file.write_text(marker.removeprefix(prefix))
+            self.cursor_file.write_text(marker.removeprefix(prefix), encoding="utf-8")
         except OSError as error:
             log.debug("could not write %s: %s", self.cursor_file, error)
         del lines[last_content]

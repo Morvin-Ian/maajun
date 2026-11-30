@@ -1,4 +1,5 @@
 import asyncio
+import os
 
 import pytest
 
@@ -517,10 +518,15 @@ def test_a_log_is_decoded_as_utf8_whatever_the_host_locale_is(tmp_path):
     script = tmp_path / "read.py"
     script.write_text(READS_UTF8)
 
+    env = {"LC_ALL": "C", "LANG": "C", "PYTHONUTF8": "0", "PATH": "/usr/bin:/bin"}
+    if sys.platform == "win32":
+        # Without it Windows cannot start Python's networking, which asyncio
+        # imports; the locale under test is the ANSI code page there anyway.
+        env["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
     proc = subprocess.run(
         [sys.executable, str(script), str(log)],
         capture_output=True,
-        env={"LC_ALL": "C", "LANG": "C", "PYTHONUTF8": "0", "PATH": "/usr/bin:/bin"},
+        env=env,
         check=True,
     )
 
@@ -651,7 +657,7 @@ def test_a_log_rotated_while_the_daemon_was_down_is_read_whole(tmp_path):
     # into place, so the path points at a different inode.
     replacement = tmp_path / "app.log.new"
     replacement.write_text(FRESH * 2)
-    replacement.rename(log)
+    replacement.replace(log)
     assert log.stat().st_ino != read_position(
         LogFileMonitor(log, cursor_dir=cursors).cursor_file
     ).inode

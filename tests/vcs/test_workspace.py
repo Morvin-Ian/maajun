@@ -1,4 +1,5 @@
 import subprocess
+import sys
 
 import pytest
 
@@ -13,7 +14,11 @@ async def test_run_command_captures_output_and_exit_code(tmp_path):
     ok = await workspace.run_command("echo hello")
     assert ok.passed and "hello" in ok.output
 
-    bad = await workspace.run_command("echo to-stderr >&2; exit 3")
+    # Python rather than shell syntax: the command runs under sh on Unix and
+    # cmd.exe on Windows, which agree on little beyond quoting.
+    bad = await workspace.run_command(
+        f'"{sys.executable}" -c "import sys; sys.stderr.write(\'to-stderr\'); sys.exit(3)"'
+    )
     assert not bad.passed
     assert bad.exit_code == 3
     assert "to-stderr" in bad.output

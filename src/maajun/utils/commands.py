@@ -26,7 +26,8 @@ def run_text(cmd: list[str], *, timeout: float = COMMAND_TIMEOUT) -> CommandOutp
     """Run a command and capture its output."""
     try:
         result = subprocess.run(
-            cmd, capture_output=True, text=True, timeout=timeout, check=False
+            cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=timeout, check=False,
         )
     except subprocess.TimeoutExpired:
         return CommandOutput(error=f"{cmd[0]} timed out after {timeout:.0f}s")

@@ -93,7 +93,7 @@ def start_in_background(
     started = service.start(workdir, args)
     console.print(
         f"[green]✓ Watching in the background[/green] [dim](pid {started.pid})[/dim]\n\n"
-        f"  Logs:   [cyan]tail -f {started.log_file}[/cyan]\n"
+        f"  Logs:   [cyan]{service.follow_command(started.log_file)}[/cyan]\n"
         f"  Status: [cyan]maajun watch --status[/cyan]\n"
         f"  Stop:   [cyan]maajun watch --stop[/cyan]"
     )

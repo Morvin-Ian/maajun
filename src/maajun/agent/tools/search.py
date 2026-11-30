@@ -169,7 +169,7 @@ def grep_sync(
             files_searched += 1
             for i, line in enumerate(data.decode(errors="replace").splitlines(), 1):
                 if regex.search(line):
-                    rel = fpath.relative_to(root)
+                    rel = fpath.relative_to(root).as_posix()
                     results.append(f"{rel}:{i}: {line.strip()}")
                     if len(results) >= max_results:
                         return results, files_searched, files_refused

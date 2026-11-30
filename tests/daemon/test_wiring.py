@@ -1,4 +1,6 @@
 
+from pathlib import Path
+
 from maajun.auth import AuthManager
 from maajun.config import (
     Config,
@@ -8,6 +10,11 @@ from maajun.config import (
     RepoConfig,
 )
 from maajun.daemon.wiring import build_monitors
+
+
+def logfile(path) -> str:
+    """A log-file monitor's name: the path as this platform spells it."""
+    return f"logfile:{Path(path).expanduser()}"
 
 
 def make_config(**monitor_kwargs) -> Config:
@@ -51,8 +58,8 @@ def test_one_log_file_can_feed_two_repos(fake_keyring):
     )
 
     assert routing(monitors, monitor_to_repo) == [
-        ("logfile:/var/log/shared.log", "acme/api"),
-        ("logfile:/var/log/shared.log", "acme/web"),
+        (logfile("/var/log/shared.log"), "acme/api"),
+        (logfile("/var/log/shared.log"), "acme/web"),
     ]
 
 
@@ -68,7 +75,7 @@ def test_a_log_file_is_not_watched_twice_for_the_same_repo(fake_keyring):
     )
 
     assert routing(monitors, monitor_to_repo) == [
-        ("logfile:/var/log/api.log", "acme/api"),
+        (logfile("/var/log/api.log"), "acme/api"),
     ]
 
 
@@ -83,7 +90,7 @@ def test_global_log_files_attach_to_the_first_repo(fake_keyring):
     )
 
     assert routing(monitors, monitor_to_repo) == [
-        ("logfile:/var/log/app.log", "acme/api"),
+        (logfile("/var/log/app.log"), "acme/api"),
     ]
 
 
@@ -103,7 +110,7 @@ def test_every_deployment_source_routes_to_its_own_repo(fake_keyring):
     )
 
     assert routing(monitors, monitor_to_repo) == [
-        ("logfile:/srv/api/error.log", "acme/api"),
+        (logfile("/srv/api/error.log"), "acme/api"),
         ("journald:api.service", "acme/api"),
         ("journald:nginx.service", "acme/web"),
         ("docker:web-1", "acme/web"),
@@ -126,8 +133,8 @@ def test_the_older_repo_log_files_spelling_still_works(fake_keyring):
     )
 
     assert routing(monitors, monitor_to_repo) == [
-        (f"logfile:{shared}", "acme/api"),
-        ("logfile:/srv/api/web.log", "acme/api"),
+        (logfile(shared), "acme/api"),
+        (logfile("/srv/api/web.log"), "acme/api"),
     ]
 
 
@@ -171,7 +178,7 @@ def test_local_mode_attaches_global_logs_to_its_synthetic_repo(fake_keyring):
 
     monitors, monitor_to_repo = build_monitors(config, synthetic)
 
-    assert [m.name for m in monitors] == ["logfile:/var/log/app.log"]
+    assert [m.name for m in monitors] == [logfile("/var/log/app.log")]
     assert monitor_to_repo[id(monitors[0])] is synthetic[0]
 
 

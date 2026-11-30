@@ -544,7 +544,7 @@ def write_report_file(directory: Path, event: ErrorEvent, report: str) -> Path:
     """Write the report under `directory`, returning the path."""
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / f"{event.fingerprint}.md"
-    path.write_text(report_markdown(event, report))
+    path.write_text(report_markdown(event, report), encoding="utf-8")
     return path
 
 
