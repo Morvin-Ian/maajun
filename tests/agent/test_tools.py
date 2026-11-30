@@ -1,4 +1,4 @@
-import os
+import subprocess
 
 import pytest
 
@@ -384,7 +384,9 @@ async def test_git_status(tmp_path):
 
 
 async def test_git_status_in_repo(tmp_path):
-    os.system(f"cd {tmp_path} && git init -q")
+    # cwd rather than `cd x && git init`: cmd.exe's cd does not change drive,
+    # and on a Windows runner the checkout and the temp folder are on two.
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
     executor = GIT_STATUS.executor
     result = await executor(path=str(tmp_path))
     assert "Branch:" in result

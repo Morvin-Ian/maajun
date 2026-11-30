@@ -23,8 +23,10 @@ STOP_FILE = "watch.stop"
 # For telling whether a pid is alive without signalling it: os.kill(pid, 0)
 # on Windows is not a probe, signal 0 there is CTRL_C_EVENT.
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+SYNCHRONIZE = 0x00100000
 STILL_ACTIVE = 259
 ERROR_ACCESS_DENIED = 5
+WAIT_TIMEOUT = 0x102
 
 # Rotated at startup past this size: one file written for months on a VPS
 # fills the disk, and nobody is watching it to notice.
@@ -77,20 +79,36 @@ def alive(pid: int) -> bool:
 
 
 def alive_on_windows(pid: int) -> bool:
+    """Whether the process has not finished exiting.
+
+    Waited on, not judged by its exit code: TerminateProcess sets the code
+    at once but returns before the process is gone, and reading the code
+    reported a daemon stopped while it was still on its way out.
+    """
     import ctypes
 
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel32.OpenProcess.restype = ctypes.c_void_p
-    handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+    handle = kernel32.OpenProcess(
+        PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, False, pid
+    )
     if not handle:
-        # A process we may not open is still a process; anything else
-        # (ERROR_INVALID_PARAMETER) means there is no such pid.
-        return ctypes.get_last_error() == ERROR_ACCESS_DENIED
+        if ctypes.get_last_error() != ERROR_ACCESS_DENIED:
+            return False  # ERROR_INVALID_PARAMETER: there is no such pid
+        # Not ours to wait on; the exit code is the most there is to read.
+        handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+        if not handle:
+            # A process we may not open at all is still a process.
+            return ctypes.get_last_error() == ERROR_ACCESS_DENIED
+        try:
+            code = ctypes.c_ulong()
+            if not kernel32.GetExitCodeProcess(ctypes.c_void_p(handle), ctypes.byref(code)):
+                return True
+            return code.value == STILL_ACTIVE
+        finally:
+            kernel32.CloseHandle(ctypes.c_void_p(handle))
     try:
-        code = ctypes.c_ulong()
-        if not kernel32.GetExitCodeProcess(ctypes.c_void_p(handle), ctypes.byref(code)):
-            return True
-        return code.value == STILL_ACTIVE
+        return kernel32.WaitForSingleObject(ctypes.c_void_p(handle), 0) == WAIT_TIMEOUT
     finally:
         kernel32.CloseHandle(ctypes.c_void_p(handle))
 
